@@ -65,17 +65,18 @@ jobs:
           fi
           RELEASE="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
 
+          STAGING="$GITHUB_WORKSPACE/rpm-staging"
           PKGROOT="$GITHUB_WORKSPACE/package-root"
-          install -Dm755 build/bin/aseprite "$PKGROOT/usr/lib/aseprite/aseprite"
-          cp -a data "$PKGROOT/usr/lib/aseprite/"
+          install -Dm755 build/bin/aseprite "$STAGING/usr/lib/aseprite/aseprite"
+          cp -a data "$STAGING/usr/lib/aseprite/"
 
-          install -d "$PKGROOT/usr/bin"
-          ln -s ../lib/aseprite/aseprite "$PKGROOT/usr/bin/aseprite"
+          install -d "$STAGING/usr/bin"
+          ln -s ../lib/aseprite/aseprite "$STAGING/usr/bin/aseprite"
 
           install -Dm644 data/icons/ase256.png \
-            "$PKGROOT/usr/share/icons/hicolor/256x256/apps/aseprite.png"
+            "$STAGING/usr/share/icons/hicolor/256x256/apps/aseprite.png"
 
-          install -Dm644 /dev/stdin "$PKGROOT/usr/share/applications/aseprite.desktop" <<'EOF'
+          install -Dm644 /dev/stdin "$STAGING/usr/share/applications/aseprite.desktop" <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=Aseprite
@@ -88,9 +89,10 @@ jobs:
           StartupNotify=true
           EOF
 
-          desktop-file-validate "$PKGROOT/usr/share/applications/aseprite.desktop"
+          desktop-file-validate "$STAGING/usr/share/applications/aseprite.desktop"
 
           mkdir -p rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+          cp -a "$STAGING" rpmbuild/SOURCES/payload
           cat > rpmbuild/SPECS/aseprite.spec <<'EOF'
           Name:           aseprite
           Version:        %{pkgversion}
@@ -108,6 +110,8 @@ jobs:
           %build
 
           %install
+          mkdir -p %{buildroot}
+          cp -a %{_sourcedir}/payload/. %{buildroot}/
 
           %files
           %dir /usr/lib/aseprite
