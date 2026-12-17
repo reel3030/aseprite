@@ -67,27 +67,26 @@ jobs:
 
           STAGING="$GITHUB_WORKSPACE/rpm-staging"
           PKGROOT="$GITHUB_WORKSPACE/package-root"
+
+          # Application binary and runtime data
           install -Dm755 build/bin/aseprite "$STAGING/usr/lib/aseprite/aseprite"
           cp -a data "$STAGING/usr/lib/aseprite/"
-
           install -d "$STAGING/usr/bin"
           ln -s ../lib/aseprite/aseprite "$STAGING/usr/bin/aseprite"
 
+          # Official desktop integration files from the repository
+          install -Dm644 src/desktop/linux/aseprite.desktop \
+            "$STAGING/usr/share/applications/aseprite.desktop"
+          install -Dm644 src/desktop/linux/mime/aseprite.xml \
+            "$STAGING/usr/share/mime/packages/aseprite.xml"
+          install -Dm755 src/desktop/linux/aseprite-thumbnailer \
+            "$STAGING/usr/bin/aseprite-thumbnailer"
+          install -Dm644 src/desktop/linux/gnome/aseprite.thumbnailer \
+            "$STAGING/usr/share/thumbnailers/aseprite.thumbnailer"
+
+          # Official application icon
           install -Dm644 data/icons/ase256.png \
             "$STAGING/usr/share/icons/hicolor/256x256/apps/aseprite.png"
-
-          install -Dm644 /dev/stdin "$STAGING/usr/share/applications/aseprite.desktop" <<'EOF'
-          [Desktop Entry]
-          Type=Application
-          Name=Aseprite
-          Comment=Animated sprite editor and pixel art tool
-          Exec=aseprite %F
-          TryExec=aseprite
-          Icon=aseprite
-          Terminal=false
-          Categories=Graphics;2DGraphics;RasterGraphics;
-          StartupNotify=true
-          EOF
 
           desktop-file-validate "$STAGING/usr/share/applications/aseprite.desktop"
 
@@ -118,7 +117,10 @@ jobs:
           /usr/lib/aseprite/aseprite
           /usr/lib/aseprite/data
           /usr/bin/aseprite
+          /usr/bin/aseprite-thumbnailer
           /usr/share/applications/aseprite.desktop
+          /usr/share/mime/packages/aseprite.xml
+          /usr/share/thumbnailers/aseprite.thumbnailer
           /usr/share/icons/hicolor/256x256/apps/aseprite.png
           EOF
 
