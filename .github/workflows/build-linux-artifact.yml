@@ -79,7 +79,7 @@ jobs:
           [Desktop Entry]
           Type=Application
           Name=Aseprite
-          Comment animated sprite editor & pixel art tool
+          Comment=Animated sprite editor and pixel art tool
           Exec=aseprite %F
           TryExec=aseprite
           Icon=aseprite
