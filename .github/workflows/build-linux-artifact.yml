@@ -154,6 +154,10 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Install unzip
+        shell: powershell
+        run: choco install unzip --yes
+
       - name: Install Ninja
         uses: aseprite/get-ninja@main
 
