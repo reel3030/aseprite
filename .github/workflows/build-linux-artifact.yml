@@ -1,4 +1,4 @@
-name: Build Aseprite (Linux + Windows)
+name: Build Aseprite (Linux RPM + Windows)
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build-linux:
-    name: Linux x64
+    name: Linux x64 RPM
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -25,7 +25,7 @@ jobs:
           sudo apt-get install -y \
             libpixman-1-dev libfreetype6-dev libharfbuzz-dev zlib1g-dev \
             libx11-dev libxcursor-dev libxi-dev libxrandr-dev libgl1-mesa-dev \
-            libfontconfig1-dev unzip curl
+            libfontconfig1-dev unzip curl rpm desktop-file-utils
 
       - name: Install Ninja
         uses: aseprite/get-ninja@main
@@ -53,21 +53,86 @@ jobs:
       - name: Build
         run: cmake --build build --parallel
 
-      - name: Package
+      - name: Package RPM
         shell: bash
         run: |
-          mkdir -p artifact/aseprite
-          cp -a build/bin/aseprite artifact/aseprite/
-          cp -a data artifact/aseprite/
-          cp -a README.md LICENSE.txt artifact/aseprite/ 2>/dev/null || true
-          tar -C artifact -czf artifact/aseprite-linux-x64.tar.gz aseprite
+          set -euo pipefail
 
-      - name: Upload artifact
+          VERSION="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+          VERSION="${VERSION#v}"
+          if [[ -z "$VERSION" ]]; then
+            VERSION="0.0.0"
+          fi
+          RELEASE="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+
+          PKGROOT="$GITHUB_WORKSPACE/package-root"
+          install -Dm755 build/bin/aseprite "$PKGROOT/usr/lib/aseprite/aseprite"
+          cp -a data "$PKGROOT/usr/lib/aseprite/"
+
+          install -d "$PKGROOT/usr/bin"
+          ln -s ../lib/aseprite/aseprite "$PKGROOT/usr/bin/aseprite"
+
+          install -Dm644 data/icons/ase256.png \
+            "$PKGROOT/usr/share/icons/hicolor/256x256/apps/aseprite.png"
+
+          install -Dm644 /dev/stdin "$PKGROOT/usr/share/applications/aseprite.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Aseprite
+          Comment animated sprite editor & pixel art tool
+          Exec=aseprite %F
+          TryExec=aseprite
+          Icon=aseprite
+          Terminal=false
+          Categories=Graphics;2DGraphics;RasterGraphics;
+          StartupNotify=true
+          EOF
+
+          desktop-file-validate "$PKGROOT/usr/share/applications/aseprite.desktop"
+
+          mkdir -p rpmbuild/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+          cat > rpmbuild/SPECS/aseprite.spec <<'EOF'
+          Name:           aseprite
+          Version:        %{pkgversion}
+          Release:        %{pkgrelease}
+          Summary:        Animated sprite editor and pixel art tool
+          License:        Proprietary
+          BuildArch:      x86_64
+          AutoReqProv:    yes
+
+          %description
+          Aseprite is an animated sprite editor and pixel art tool.
+
+          %prep
+
+          %build
+
+          %install
+
+          %files
+          %dir /usr/lib/aseprite
+          /usr/lib/aseprite/aseprite
+          /usr/lib/aseprite/data
+          /usr/bin/aseprite
+          /usr/share/applications/aseprite.desktop
+          /usr/share/icons/hicolor/256x256/apps/aseprite.png
+          EOF
+
+          rpmbuild -bb \
+            --buildroot "$PKGROOT" \
+            --define "_topdir $GITHUB_WORKSPACE/rpmbuild" \
+            --define "pkgversion $VERSION" \
+            --define "pkgrelease $RELEASE" \
+            rpmbuild/SPECS/aseprite.spec
+
+          rpm -qp --info rpmbuild/RPMS/x86_64/*.rpm
+
+      - name: Upload RPM artifact
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: aseprite-linux-x64
-          path: artifact/aseprite-linux-x64.tar.gz
+          name: aseprite-linux-x86_64-rpm
+          path: rpmbuild/RPMS/x86_64/*.rpm
           retention-days: 1
 
       - name: Delete artifact after 20 minutes
